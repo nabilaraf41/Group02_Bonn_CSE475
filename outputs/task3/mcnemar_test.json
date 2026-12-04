@@ -1,0 +1,17 @@
+{
+ "RF, Task 2 features": {
+  "only_first_correct": 12,
+  "only_second_correct": 6,
+  "p_exact": 0.237884521484375
+ },
+ "RF, new features": {
+  "only_first_correct": 7,
+  "only_second_correct": 7,
+  "p_exact": 1.0
+ },
+ "SVM, new features": {
+  "only_first_correct": 7,
+  "only_second_correct": 6,
+  "p_exact": 1.0
+ }
+}

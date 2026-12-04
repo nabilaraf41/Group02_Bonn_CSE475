@@ -34,6 +34,16 @@ Completed empirical EDA and research review using the five user-supplied archive
 
 Same fixed split as Task 1 (300/100/100, segment-level). Results are from the Google Colab run (CPU). Test macro-F1: Random Forest 0.860 (best baseline); GCN temporal 0.835 ± 0.012, similarity 0.830 ± 0.021, union 0.823 ± 0.033; 1D-CNN 0.832. The GCN does not yet beat the best baseline.
 
+## Task 3 - improved model, fair comparison, explainability
+- `report/task3/Group02_Bonn_task3_report.pdf` (and `.docx`): final report.
+- `code/task3/Group02_Bonn_task3_improvement_ablation.ipynb`: final test comparison, 5-fold CV (3 repeats), Wilcoxon and McNemar tests, ablation, graph vs no-graph, saves the model.
+- `code/task3/Group02_Bonn_task3_explainability.ipynb`: SHAP, LIME and window occlusion for one correct and one wrong test segment.
+- `code/task3/task3.py`: shared functions. `python code/task3/task3.py check` runs a self-check.
+- `models/Group02_Bonn_best.pth`, `models/label_map.json`: final model (3-seed ensemble) and class names.
+- `outputs/task3/`: results, figures, `PROTOCOL.md` (written before test scoring) and `selection_cv_log.txt` (every setting tried).
+
+Results (Google Colab run): test accuracy 0.91, macro-F1 0.909 (first local scoring: 0.90 / 0.899); 5-fold CV macro-F1 0.914 ± 0.025. Best Task 2 baseline: 0.860. Random Forest given the same new features: test 0.909, CV 0.880. The gain comes from the new window features; the graph edges add no significant gain.
+
 ## Run
 1. Extract the full ZIP, preserving folders.
 2. Install Python 3.12 (or open the notebooks in Google Colab; they clone this repository automatically) and run `python -m pip install -r requirements.txt`.
