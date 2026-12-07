@@ -1,0 +1,31 @@
+model,fold_seed,fold,f1_macro,accuracy
+No graph (same network),2,0,0.9136241446725318,0.9125
+Diff GCN temporal,2,0,0.9131250359381291,0.9125
+No graph (same network),2,1,0.8987781036168133,0.9
+Diff GCN temporal,2,1,0.9237715108290256,0.925
+No graph (same network),2,2,0.8999022482893452,0.9
+Diff GCN temporal,2,2,0.8748778103616812,0.875
+No graph (same network),2,3,0.9018963831867058,0.9
+Diff GCN temporal,2,3,0.8878359085569713,0.8875
+No graph (same network),2,4,0.8986047083410167,0.9
+Diff GCN temporal,2,4,0.925,0.925
+No graph (same network),3,0,0.9112781036168134,0.9125
+Diff GCN temporal,3,0,0.8754248547769127,0.875
+No graph (same network),3,1,0.8999022482893452,0.9
+Diff GCN temporal,3,1,0.9119458128078819,0.9125
+No graph (same network),3,2,0.913939393939394,0.9125
+Diff GCN temporal,3,2,0.9130929791271347,0.9125
+No graph (same network),3,3,0.8875296746264487,0.8875
+Diff GCN temporal,3,3,0.9117798676419365,0.9125
+No graph (same network),3,4,0.925,0.925
+Diff GCN temporal,3,4,0.9369458128078818,0.9375
+No graph (same network),4,0,0.9225108225108226,0.925
+Diff GCN temporal,4,0,0.9489728139207955,0.95
+No graph (same network),4,1,0.9249266862170089,0.925
+Diff GCN temporal,4,1,0.8619975849577368,0.8625
+No graph (same network),4,2,0.950664136622391,0.95
+Diff GCN temporal,4,2,0.9010361681329423,0.9
+No graph (same network),4,3,0.9103694142233696,0.9125
+Diff GCN temporal,4,3,0.9359272235539983,0.9375
+No graph (same network),4,4,0.9130538784428728,0.9125
+Diff GCN temporal,4,4,0.9145845552297166,0.9125
