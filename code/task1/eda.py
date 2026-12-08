@@ -18,6 +18,10 @@ def locate_root():
             return p
     raise FileNotFoundError('Run from within the CSE475_Task1_Bonn folder.')
 
+
+# ======================================================================
+# LOAD DATA: reads the 500 Bonn files (5 classes x 100) and checks each file
+# ======================================================================
 def load_inputs(root):
     entries=json.loads((root/'data/manifest.json').read_text())
     meta=json.loads((root/'data/metadata.json').read_text())
@@ -75,6 +79,10 @@ def load_inputs(root):
     (out/'status.json').write_text(json.dumps(status,indent=2))
     return meta, records, audit, status
 
+
+# ======================================================================
+# TRAIN / VALIDATION / TEST SPLIT: fixed 300/100/100 split, saved to split_manifest.csv
+# ======================================================================
 def split_sources(root,meta,records,audit):
     """Provisional segment allocation for descriptive EDA, NOT subject grouping."""
     from sklearn.model_selection import train_test_split
@@ -94,6 +102,10 @@ def split_sources(root,meta,records,audit):
     return m
 
 
+
+# ======================================================================
+# FEATURES (Task 1): 19 numbers per signal: 13 time-domain + 6 frequency (band powers, entropy)
+# ======================================================================
 def features(x,fs):
     std=float(np.std(x,ddof=1)); dx=np.diff(x)
     v={'mean':np.mean(x),'median':np.median(x),'std':std,'min':np.min(x),'max':np.max(x),
@@ -111,6 +123,10 @@ def features(x,fs):
         v['relative_'+name]=float(p[(f>=lo)&(f<hi)].sum()/total) if total>0 and fs/2>=hi else np.nan
     return v
 
+
+# ======================================================================
+# Compute the 19 features for the 300 TRAINING segments only (test stays hidden)
+# ======================================================================
 def extract_training(root,meta,records,splits):
     if splits.empty:return pd.DataFrame()
     selected=set(splits.loc[splits.split.eq('train'),'path'])
@@ -121,6 +137,10 @@ def extract_training(root,meta,records,splits):
     frame.to_csv(root/'outputs/task1/training_features.csv',index=False)
     return frame
 
+
+# ======================================================================
+# STATISTICS + DATA QUALITY: per-class stats, outliers, correlations
+# ======================================================================
 def statistics_quality(root,frame):
     if frame.empty:return {}
     out=root/'outputs/task1';x=frame.drop(columns=['path','label'])
@@ -140,6 +160,10 @@ def statistics_quality(root,frame):
     print('Outliers are review flags, not automatic removal decisions. Correlation is between features, not EEG channels.')
     return {'correlation':corr,'quality':quality,'statistics':desc}
 
+
+# ======================================================================
+# PLOTS: class balance, signals, boxplots, heatmap, PCA (training data only)
+# ======================================================================
 def plots(root,meta,records,splits,frame,summary):
     if frame.empty:return []
     out=root/'outputs/task1';labels=sorted(frame.label.unique());paths=[]

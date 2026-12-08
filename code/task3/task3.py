@@ -17,6 +17,10 @@ OUT = ROOT/'outputs/task3'; OUT.mkdir(parents=True, exist_ok=True)
 BANDS = [f'log_psd_{a}_{a+2}Hz' for a in range(0, 40, 2)]
 LOGGED = ('std', 'rms', 'peak_to_peak', 'mean_line_length')
 
+
+# ======================================================================
+# TASK 3 FEATURES (41 per window): 19 Task 1 features (4 logged) + 2 Hjorth + 20 band powers
+# ======================================================================
 def rich(x, fs, feats):
     """41 features: the 19 of Task 1 (4 heavy-tailed ones logged), 2 Hjorth, 20 log band powers (2 Hz steps)."""
     v = feats(x, fs); d1, d2 = np.diff(x), np.diff(x, n=2); mob = d1.std()/x.std()
@@ -25,6 +29,10 @@ def rich(x, fs, feats):
             'log_mobility': np.log(mob), 'log_complexity': np.log(d2.std()/d1.std()/mob),
             **{n: np.log(p[(f >= a) & (f < a+2)].sum()+1e-6) for n, a in zip(BANDS, range(0, 40, 2))}}
 
+
+# ======================================================================
+# LOAD DATA and build the 41-feature window tensor N: shape (500 segments, 8 windows, 41)
+# ======================================================================
 def load():
     X, y, split, paths, fs, feats = t2.load(ROOT)
     W = [[rich(w, fs, feats) for w in np.array_split(x, t2.N_NODES)] for x in X]
@@ -33,6 +41,10 @@ def load():
     return dict(X=X, y=y, split=split, paths=paths, N=N, N_old=t2.node_features(X, fs, feats), S=S, names=names,
                 flat=np.concatenate([N.mean(1), N.std(1), N.max(1)], 1))
 
+
+# ======================================================================
+# FINAL MODEL (the GCN): 2 graph layers -> mean+max readout -> linear layer -> 5 classes
+# ======================================================================
 class GNN(nn.Module):
     """kind: gcn | sage | gat. Two message-passing layers, mean+max readout over the 8 windows."""
     def __init__(s, d, h=64, p=.3, layers=2, kind='gcn'):
@@ -54,8 +66,16 @@ class GNN(nn.Module):
             x = s.dr(torch.relu(s.b[i](h.flatten(0, 1)).view(h.shape)))
         return s.head(torch.cat([x.mean(1), x.amax(1)], 1))
 
+
+# ======================================================================
+# GRAPH: similarity edges (k=3) between the 8 windows of ONE segment
+# ======================================================================
 def graph(Z, mode, k=3): return np.tile(np.eye(Z.shape[1]), (len(Z), 1, 1)) if mode == 'none' else t2.build_graphs(Z, mode, k)[0]
 
+
+# ======================================================================
+# TRAINING: where the GCN is trained (AdamW, cosine LR, 150 epochs, 3 seeds averaged)
+# ======================================================================
 def fit_gnn(N, y, tr, mode='similarity', seeds=(0, 1, 2), epochs=150, k=3, smooth=.05, **kw):
     """Returns predict(N_any) -> class probabilities. Scaler and weights are fitted on tr only."""
     sc = StandardScaler().fit(N[tr].reshape(-1, N.shape[-1])); nets = []
@@ -78,9 +98,17 @@ def fit_gnn(N, y, tr, mode='similarity', seeds=(0, 1, 2), epochs=150, k=3, smoot
     predict.nets, predict.scaler, predict.prep = nets, sc, prep
     return predict
 
+
+# ======================================================================
+# BASELINES for fair comparison: Random Forest and SVM with the same new features
+# ======================================================================
 def rf(F, y, tr): return RandomForestClassifier(500, random_state=475, n_jobs=-1).fit(F[tr], y[tr]).predict_proba
 def svm(F, y, tr): return make_pipeline(StandardScaler(), SVC(C=10, probability=True, random_state=0)).fit(F[tr], y[tr]).predict_proba
 
+
+# ======================================================================
+# ALL MODELS compared in cross-validation
+# ======================================================================
 def models(D):
     y = D['y']; g = lambda N, **kw: (lambda tr, te: fit_gnn(N, y, tr, **kw)(N[te]))
     c = lambda fit, F: (lambda tr, te: fit(F, y, tr)(F[te]))
@@ -88,6 +116,10 @@ def models(D):
             'No graph (same network)': g(D['N'], mode='none'), 'GCN temporal': g(D['N'], mode='temporal'),
             'GCN similarity (locked)': g(D['N']), 'GCN union': g(D['N'], mode='union')}
 
+
+# ======================================================================
+# ABLATION: change one thing at a time to see what helps
+# ======================================================================
 def ablations(D):
     N, y = D['N'], D['y']; g = lambda M=N, **kw: (lambda tr, te: fit_gnn(M, y, tr, **kw)(M[te]))
     psd = [i for i, n in enumerate(D['names']) if n.startswith('log_psd')]; red = [i for i, n in enumerate(D['names']) if n in ('log_std', 'log_peak_to_peak')]
@@ -96,6 +128,10 @@ def ablations(D):
             '1 layer': g(layers=1), '3 layers': g(layers=3), 'Hidden 32': g(h=32), 'Hidden 128': g(h=128), 'No dropout': g(p=0.), 'k=1': g(k=1), 'k=5': g(k=5),
             'No label smoothing': g(smooth=0.), 'Single seed': g(seeds=(0,)), 'GraphSAGE': g(kind='sage'), 'GAT': g(kind='gat')}
 
+
+# ======================================================================
+# 5-FOLD CROSS-VALIDATION on the 400 train+validation segments ONLY (test excluded here)
+# ======================================================================
 def cv(fs_, D, seeds):
     dev = np.where(D['split'] != 'test')[0]; y = D['y']; rows = []
     for s in seeds:
@@ -106,10 +142,18 @@ def cv(fs_, D, seeds):
             print('cv', s, k, flush=True)
     return pd.DataFrame(rows)
 
+
+# ======================================================================
+# SIGNIFICANCE TEST on the test set: McNemar (two models, same 100 segments)
+# ======================================================================
 def mcnemar(y, a, b):
     x, z = int(((a == y) & (b != y)).sum()), int(((a != y) & (b == y)).sum())
     return dict(only_first_correct=x, only_second_correct=z, p_exact=float(binomtest(x, x+z).pvalue) if x+z else 1.)
 
+
+# ======================================================================
+# FINAL TEST: train on 400, score the 100 hidden test segments ONCE
+# ======================================================================
 def final_test(D):
     """Locked protocol: train on 400, score the 100 test segments. Reuses the saved scores instead of scoring again."""
     f, te, tr = OUT/'test_results.csv', np.where(D['split'] == 'test')[0], np.where(D['split'] != 'test')[0]; y = D['y']
@@ -121,6 +165,10 @@ def final_test(D):
         json.dump({n: mcnemar(y[te], g, p.argmax(1)) for n, p in P.items() if n[0] != 'G'}, open(OUT/'mcnemar_test.json', 'w'), indent=1)
     return pd.read_csv(f), np.load(OUT/'test_probas.npz'), json.load(open(OUT/'mcnemar_test.json'))
 
+
+# ======================================================================
+# SIGNIFICANCE TEST across CV folds: Wilcoxon signed-rank
+# ======================================================================
 def wilcoxon_table(c, ref='GCN similarity (locked)'):
     """Wilcoxon signed-rank on the 5 paired folds of each CV repeat. Two-sided p cannot go below 0.0625 with 5 folds."""
     w = c.pivot_table(index=['fold_seed', 'fold'], columns='model', values='f1_macro'); rows = []
@@ -132,12 +180,20 @@ def wilcoxon_table(c, ref='GCN similarity (locked)'):
                              p_two_sided=t.pvalue if t else 1., p_one_sided=wilcoxon(x, alternative='greater').pvalue if t else 1.))
     return pd.DataFrame(rows)
 
+
+# ======================================================================
+# SAVE THE FINAL MODEL -> models/Group02_Bonn_best.pth and label_map.json
+# ======================================================================
 def save_model(pred, D):
     (ROOT/'models').mkdir(exist_ok=True)
     torch.save(dict(state_dicts=[n.state_dict() for n in pred.nets], mean=pred.scaler.mean_.tolist(), scale=pred.scaler.scale_.tolist(),
                     features=D['names'], graph='similarity', k=3), ROOT/'models/Group02_Bonn_best.pth')
     json.dump({str(i): c for i, c in enumerate(t2.CLASSES)}, open(ROOT/'models/label_map.json', 'w'))
 
+
+# ======================================================================
+# EXPLAINABILITY: SHAP, LIME and window occlusion for one segment
+# ======================================================================
 def explain(D, pred, i, seed=0):
     """SHAP, LIME and window occlusion for segment i, all for the class the model predicted."""
     import shap; from lime.lime_tabular import LimeTabularExplainer

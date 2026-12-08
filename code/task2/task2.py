@@ -34,6 +34,10 @@ def locate_root():
     raise FileNotFoundError('Run from inside the Group02_Bonn_CSE475 repository.')
 
 
+
+# ======================================================================
+# LOAD DATA + the fixed split from Task 1
+# ======================================================================
 def load(root):
     """Return signals, labels, splits for all 500 segments using the Task 1 split."""
     sys.path.insert(0, str(root / 'code/task1'))
@@ -46,16 +50,28 @@ def load(root):
     return X, y, split.split.to_numpy(), split.path.to_numpy(), meta['sampling_rate_hz'], eda.features
 
 
+
+# ======================================================================
+# FEATURES for baselines: the 19 Task 1 features for the whole segment
+# ======================================================================
 def segment_features(X, fs, features):
     return pd.DataFrame([features(x, fs) for x in X])
 
 
+
+# ======================================================================
+# NODE FEATURES (Task 2 GCN): cut each segment into 8 windows, 19 features per window
+# ======================================================================
 def node_features(X, fs, features):
     """8 contiguous temporal parts per segment (513 + 7x512), 19 descriptors each -> (n, 8, 19)."""
     return np.stack([[list(features(part, fs).values()) for part in np.array_split(x, N_NODES)] for x in X])
 
 
 # ---------------- metrics ----------------
+
+# ======================================================================
+# METRICS: accuracy, macro-F1, ROC-AUC, per-class recall
+# ======================================================================
 def evaluate(y, proba, name, train_s=None, infer_s=None, params=None):
     pred = proba.argmax(1)
     yb = label_binarize(y, classes=range(len(CLASSES)))
@@ -100,6 +116,10 @@ def plot_roc_pr(y, proba, title, path):
 
 
 # ---------------- baselines ----------------
+
+# ======================================================================
+# BASELINE MODELS: RF, Gradient Boosting, XGBoost, SVM, LogReg, DT, k-NN, MLP
+# ======================================================================
 def classical_models():
     import xgboost as xgb
     s = SEED
@@ -115,6 +135,10 @@ def classical_models():
     }
 
 
+
+# ======================================================================
+# TRAIN BASELINES on train set, score on test set
+# ======================================================================
 def run_classical(F, y, split):
     tr, te = split == 'train', split == 'test'
     rows, probas = [], {}
@@ -125,6 +149,10 @@ def run_classical(F, y, split):
     return pd.DataFrame(rows), probas
 
 
+
+# ======================================================================
+# BASELINE: 1D-CNN on the raw signal
+# ======================================================================
 def train_cnn1d(X, y, split, seed=SEED, epochs=150, patience=25):
     """Small 1D-CNN on the raw signal. Amplitude scale fitted on training segments only."""
     import torch, torch.nn as nn
@@ -162,6 +190,10 @@ def train_cnn1d(X, y, split, seed=SEED, epochs=150, patience=25):
 
 
 # ---------------- proposed GCN ----------------
+
+# ======================================================================
+# GRAPH CONSTRUCTION: 8 window-nodes; temporal / similarity (k nearest) / union edges
+# ======================================================================
 def build_graphs(NF, mode, k=2):
     """One graph per segment. Nodes = 8 temporal parts; NF already standardised with train-node statistics.
     mode: 'temporal' (chain i<->i+1), 'similarity' (k nearest nodes in feature space, same segment), 'union'.
@@ -183,6 +215,10 @@ def build_graphs(NF, mode, k=2):
     return A * dinv[:, :, None] * dinv[:, None, :], edges
 
 
+
+# ======================================================================
+# TASK 2 GCN MODEL: 2 GCN layers -> mean+max readout -> 5 classes
+# ======================================================================
 def make_gcn(in_dim, hidden=64, dropout=.3):
     import torch, torch.nn as nn
 
@@ -207,6 +243,10 @@ def make_gcn(in_dim, hidden=64, dropout=.3):
     return TemporalGCN()
 
 
+
+# ======================================================================
+# TRAIN THE TASK 2 GCN (early stopping on validation macro-F1)
+# ======================================================================
 def train_gcn(NF, y, split, mode, k=2, seed=SEED, epochs=300, patience=40):
     import torch, torch.nn.functional as Fn
     torch.manual_seed(seed); np.random.seed(seed)
@@ -242,6 +282,10 @@ def train_gcn(NF, y, split, mode, k=2, seed=SEED, epochs=300, patience=40):
     return evaluate(y[split == 'test'], p, f'GCN ({mode})', ts, ti, params), p, info, net
 
 
+
+# ======================================================================
+# Choose k (number of similar neighbours) on the VALIDATION set
+# ======================================================================
 def choose_k(NF, y, split, ks=(1, 2, 3)):
     """Pick k for similarity edges by validation macro-F1 only."""
     return max(ks, key=lambda k: train_gcn(NF, y, split, 'similarity', k)[2]['val_macro_f1'])
